@@ -1,0 +1,46 @@
+name: Reintentar instancia Ampere A1
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: crear-a1
+  cancel-in-progress: false
+
+jobs:
+  crear:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install --quiet -r requirements.txt
+      - name: Preparar credenciales de Oracle
+        env:
+          OCI_CONFIG: ${{ secrets.OCI_CONFIG }}
+          OCI_KEY: ${{ secrets.OCI_KEY }}
+        run: |
+          mkdir -p ~/.oci
+          printf '%s\n' "$OCI_KEY" | tr -d '\r' > ~/.oci/oci_api_key.pem
+          printf '%s\n' "$OCI_CONFIG" | tr -d '\r' | sed "s|^key_file=.*|key_file=$HOME/.oci/oci_api_key.pem|" > ~/.oci/config
+          chmod 600 ~/.oci/config ~/.oci/oci_api_key.pem
+      - name: Intentar crear la instancia
+        env:
+          SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python crear_a1.py
+      - name: Desactivar si ya se creó
+        if: hashFiles('CREADA.txt') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow disable "Reintentar instancia Ampere A1" -R "$GITHUB_REPOSITORY"
