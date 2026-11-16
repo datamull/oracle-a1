@@ -86,8 +86,8 @@ def main():
         inst = compute.launch_instance(detalles).data
     except oci.exceptions.ServiceError as e:
         if "capacity" in (e.message or "").lower() or e.status in (429, 500):
-            log(f"Sin capacidad todavía ({e.status} {e.code}).")
-            return 2
+            log(f"Sin capacidad todavía ({e.status} {e.code}). Reintento en 10 min.")
+            return 0
         avisar("Oracle: error al crear instancia", f"{e.status} {e.code}: {e.message}")
         return 1
 
@@ -97,26 +97,9 @@ def main():
     return 0
 
 
-def bucle():
-    """Intenta cada INTERVALO segundos durante MINUTOS minutos (GitHub no lanza
-    los horarios cada 10 min de forma confiable, así que cada ejecución hace varios intentos)."""
-    import time
-    minutos = int(os.environ.get("MINUTOS", "0"))
-    intervalo = int(os.environ.get("INTERVALO", "180"))
-    fin = time.time() + minutos * 60
-    intento = 0
-    while True:
-        intento += 1
-        try:
-            r = main()
-        except Exception as e:
-            log(f"ERROR inesperado: {e!r}")
-            r = 1
-        if r != 2 or time.time() + intervalo > fin:
-            return 0 if r == 2 else r
-        log(f"Intento {intento} sin suerte; siguiente en {intervalo // 60} min.")
-        time.sleep(intervalo)
-
-
 if __name__ == "__main__":
-    sys.exit(bucle())
+    try:
+        sys.exit(main())
+    except Exception as e:
+        log(f"ERROR inesperado: {e!r}")
+        sys.exit(1)
