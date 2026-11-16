@@ -2,7 +2,9 @@ name: Reintentar instancia Ampere A1
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    # GitHub atrasa o salta los horarios frecuentes; cada ejecución intenta
+    # cada 3 min durante ~27 min, así se cubre el tiempo aunque GitHub se atrase.
+    - cron: "*/20 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -16,7 +18,7 @@ concurrency:
 jobs:
   crear:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -38,6 +40,8 @@ jobs:
         env:
           SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          MINUTOS: "27"
+          INTERVALO: "180"
         run: python crear_a1.py
       - name: Desactivar si ya se creó
         if: hashFiles('CREADA.txt') != ''
