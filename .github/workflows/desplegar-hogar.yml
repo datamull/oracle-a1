@@ -1,0 +1,41 @@
+name: Desplegar API de Hogar
+
+# Instala o actualiza la API de Hogar en la instancia de Oracle con
+# «Ejecutar comando» (sin SSH). Solo se lanza a mano desde la pestaña Actions.
+on:
+  workflow_dispatch:
+    inputs:
+      instancia:
+        description: "Nombre visible de la instancia en Oracle"
+        default: "datamull-web"
+      dominio:
+        description: "Dominio propio (vacío = <ip>.sslip.io)"
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  desplegar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet oci
+      - name: Preparar credenciales de Oracle
+        env:
+          OCI_CONFIG: ${{ secrets.OCI_CONFIG }}
+          OCI_KEY: ${{ secrets.OCI_KEY }}
+        run: |
+          mkdir -p ~/.oci
+          printf '%s\n' "$OCI_KEY" | tr -d '\r' > ~/.oci/oci_api_key.pem
+          printf '%s\n' "$OCI_CONFIG" | tr -d '\r' | sed "s|^key_file=.*|key_file=$HOME/.oci/oci_api_key.pem|" > ~/.oci/config
+          chmod 600 ~/.oci/config ~/.oci/oci_api_key.pem
+      - name: Instalar en el servidor
+        env:
+          INSTANCIA: ${{ inputs.instancia }}
+          DOMINIO: ${{ inputs.dominio }}
+        run: python hogar/desplegar.py
