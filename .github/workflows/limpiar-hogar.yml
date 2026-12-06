@@ -1,24 +1,16 @@
-name: Desplegar API de Hogar
+name: Limpiar restos de Hogar
 
-# Instala o actualiza la API de Hogar en la instancia de Oracle con
-# «Ejecutar comando» (sin SSH). Solo se lanza a mano desde la pestaña Actions.
+# Temporal: borra /var/lib/ocarun/hogar en datamull-web. Se quita después de usarlo.
 on:
   workflow_dispatch:
-    inputs:
-      instancia:
-        description: "Nombre visible de la instancia en Oracle"
-        default: "datamull-web"
-      dominio:
-        description: "Dominio propio (vacío = <ip>.sslip.io)"
-        default: ""
 
 permissions:
   contents: read
 
 jobs:
-  desplegar:
+  limpiar:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -34,8 +26,4 @@ jobs:
           printf '%s\n' "$OCI_KEY" | tr -d '\r' > ~/.oci/oci_api_key.pem
           printf '%s\n' "$OCI_CONFIG" | tr -d '\r' | sed "s|^key_file=.*|key_file=$HOME/.oci/oci_api_key.pem|" > ~/.oci/config
           chmod 600 ~/.oci/config ~/.oci/oci_api_key.pem
-      - name: Instalar en el servidor
-        env:
-          INSTANCIA: ${{ inputs.instancia }}
-          DOMINIO: ${{ inputs.dominio }}
-        run: python hogar/desplegar.py
+      - run: python servidor/limpiar_hogar.py
